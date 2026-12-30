@@ -304,6 +304,27 @@ export default {
                 html: `<p>Thanks for becoming a member — your membership is now active. We'll be in touch with what's on.</p>`,
                 text: `Thanks for becoming a member — your membership is now active. We'll be in touch with what's on.`,
               });
+
+              // Let the committee know. Best-effort: a problem here must never
+              // affect the member's own welcome email or the webhook response.
+              try {
+                const memberName = session.metadata?.name || "";
+                const tierLabel =
+                  session.metadata?.tier === "champion" ? "Champion" : "Member";
+                const paid =
+                  typeof session.amount_total === "number"
+                    ? `$${(session.amount_total / 100).toFixed(2)}`
+                    : "";
+                await sendEmail(env, {
+                  to: "jon@risingsoundwa.com.au",
+                  replyTo: email,
+                  subject: `New ${tierLabel.toLowerCase()}: ${memberName || email}`,
+                  html: `<p>Someone has just joined Rising Sound WA.</p><p><strong>Name:</strong> ${escapeHtml(memberName) || "(not given)"}<br><strong>Email:</strong> ${escapeHtml(email)}<br><strong>Membership:</strong> ${tierLabel}${paid ? `<br><strong>Paid:</strong> ${paid}` : ""}</p>`,
+                  text: `Someone has just joined Rising Sound WA.\n\nName: ${memberName || "(not given)"}\nEmail: ${email}\nMembership: ${tierLabel}${paid ? `\nPaid: ${paid}` : ""}`,
+                });
+              } catch (err) {
+                console.error("new member notification failed", err);
+              }
             }
             break;
           }
@@ -392,3 +413,9 @@ export default {
     return new Response("Not found", { status: 404 });
   },
 };
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+}
